@@ -1,0 +1,61 @@
+﻿version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: firelens_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - DATABASE_URL=postgresql://firelens_user:firelens_pass@db:5432/firelens_db
+      - REDIS_URL=redis://redis:6379/0
+      - NASA_FIRMS_MAP_KEY=${NASA_FIRMS_MAP_KEY:-}
+      - FIRE_DATA_MODE=${FIRE_DATA_MODE:-auto}
+      - FIRE_DATA_REFRESH_MINUTES=10
+      - FIRE_REGION=india
+      - FIRE_BBOX=68.1,6.7,97.4,35.5
+      - FIRE_LOOKBACK_HOURS=3
+      - JWT_SECRET=firelens-super-secret-production-jwt-key-2026
+      - NOTIFICATION_MODE=demo
+      - OPEN_METEO_ENABLED=true
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: firelens_db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=firelens_user
+      - POSTGRES_PASSWORD=firelens_pass
+      - POSTGRES_DB=firelens_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U firelens_user -d firelens_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: firelens_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
+  backend_uploads:
